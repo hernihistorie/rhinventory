@@ -87,6 +87,22 @@ def test_barcode(client: FlaskClient):
     assert b"<svg" in response.data
 
 
+def test_qrcode(client: FlaskClient):
+    response = client.get("/qrcode/HH03175")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"
+    assert b"<svg" in response.data
+
+
+def test_micro_qrcode(client: FlaskClient):
+    response = client.get("/microqrcode/HH03175")
+
+    assert response.status_code == 200
+    assert response.mimetype == "image/svg+xml"
+    assert b"<svg" in response.data
+
+
 def test_location_label(client: FlaskClient, label_renderer, zbar, db_session):
     db_session.add(Location(id=12, name="Regál A3"))
     db_session.commit()

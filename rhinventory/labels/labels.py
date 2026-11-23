@@ -204,7 +204,7 @@ def make_qrcode(text: str) -> BytesIO:
     # HA1234567
     code_sg = segno.make(text, error='Q', version=2, micro=False)
     fp = BytesIO()
-    code_sg.save(fp)
+    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
     fp.seek(0)
     return fp
 
@@ -221,6 +221,6 @@ def make_qrcode_micro(text: str) -> BytesIO:
     # HA1234567
     code_sg = segno.make_micro(text, error='M', version='M3')
     fp = BytesIO()
-    code_sg.save(fp)
+    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
     fp.seek(0)
     return fp
