@@ -7,6 +7,12 @@ magazines:
     slug: {{ magazine.slug | tojson }}
     title: {{ magazine.title | tojson }}
     description: {{ magazine.description | default('') | tojson }}
+    {% set summary = summaries.get(magazine.id, empty_summary) %}
+    first_year: {{ summary.first_year | tojson }}
+    last_year: {{ summary.last_year | tojson }}
+    issue_count: {{ summary.issue_count | tojson }}
+    have_count: {{ summary.have_count | tojson }}
+    issuers: {{ summary.issuers | tojson }}
     {% if logos[magazine.id] %}
     logos:
       {% for logo in logos[magazine.id] %}

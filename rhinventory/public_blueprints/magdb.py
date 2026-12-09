@@ -14,7 +14,7 @@ from rhinventory.models.magdb import (
     MagazineIssueVersionFiles,
     MagDBFileType,
 )
-from rhinventory.service.public_magdb import PublicMagDBService
+from rhinventory.service.public_magdb import MagazineSummary, PublicMagDBService
 
 magdb_bp = Blueprint("magdb", __name__, url_prefix="/public-magdb")
 
@@ -41,6 +41,8 @@ def catalog():
     context = {
         "magazines": Magazine.query.order_by(Magazine.title).all(),
         "logos": {},
+        "summaries": PublicMagDBService().summarize_magazines(),
+        "empty_summary": MagazineSummary(),
     }
 
     for logo in MagazineIssueVersionFiles.query.filter(MagazineIssueVersionFiles.file_type==MagDBFileType.logo).all():
