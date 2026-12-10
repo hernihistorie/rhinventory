@@ -196,10 +196,7 @@ def make_qrcode(text: str) -> BytesIO:
     """
     Make QR Code via Segno package
 
-    :param text: str
-    :return: BytesIO
-
-    :link: https://www.qrcode.com/en/codes/microqr.html tables with max capacity
+    @link https://www.qrcode.com/en/codes/microqr.html tables with max capacity
     """
     # HA1234567
     code_sg = segno.make(text, error='Q', version=2, micro=False)
@@ -213,10 +210,7 @@ def make_qrcode_micro(text: str) -> BytesIO:
     """
     Make Micro QR Code via Segno package
 
-    :param text: str
-    :return: BytesIO
-
-    :link: https://www.qrcode.com/en/codes/microqr.html tables with max capacity
+    @link https://www.qrcode.com/en/codes/microqr.html tables with max capacity
     """
     # HA1234567
     code_sg = segno.make_micro(text, error='M', version='M3')
