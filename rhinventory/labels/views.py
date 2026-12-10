@@ -9,7 +9,7 @@ from rhinventory.db import Asset, Location
 from rhinventory.extensions import db
 from rhinventory.labels.labels import (
     LabelContent, asset_label_content, label_html, location_label_content, make_barcode, parse_label_variant,
-    render_label,
+    render_label, make_qrcode, make_qrcode_micro
 )
 
 labels_bp = Blueprint('labels', __name__, template_folder='templates')
@@ -32,6 +32,16 @@ def label_response(content: LabelContent, variant: str) -> Response:
 @labels_bp.route('/barcode/<text>')
 def barcode(text: str) -> Response:
     return send_file(make_barcode(text), mimetype='image/svg+xml')
+
+
+@labels_bp.route('/qrcode/<text>')
+def qrcode(text: str) -> Response:
+    return send_file(make_qrcode(text), mimetype='image/svg+xml')
+
+
+@labels_bp.route('/microqrcode/<text>')
+def microqrcode(text: str) -> Response:
+    return send_file(make_qrcode_micro(text), mimetype='image/svg+xml')
 
 
 # Variants are how hhprint asks for labels, e.g. /label/asset/3175-small-ha

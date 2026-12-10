@@ -7,6 +7,7 @@ import itertools
 from pathlib import Path
 
 import barcode.codex
+import segno
 import jinja2
 from markupsafe import Markup
 from PIL import Image
@@ -187,5 +188,33 @@ def make_barcode(text: str) -> BytesIO:
     """A standalone Code128 barcode as an SVG file, with the text under it."""
     fp = BytesIO()
     barcode.codex.Code128(text).write(fp)
+    fp.seek(0)
+    return fp
+
+
+def make_qrcode(text: str) -> BytesIO:
+    """
+    Make QR Code via Segno package
+
+    @link https://www.qrcode.com/en/codes/microqr.html tables with max capacity
+    """
+    # HA1234567
+    code_sg = segno.make(text, error='Q', version=2, micro=False)
+    fp = BytesIO()
+    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
+    fp.seek(0)
+    return fp
+
+
+def make_qrcode_micro(text: str) -> BytesIO:
+    """
+    Make Micro QR Code via Segno package
+
+    @link https://www.qrcode.com/en/codes/microqr.html tables with max capacity
+    """
+    # HA1234567
+    code_sg = segno.make_micro(text, error='M', version='M3')
+    fp = BytesIO()
+    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
     fp.seek(0)
     return fp
