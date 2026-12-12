@@ -300,6 +300,19 @@ def create_app(config_object='rhinventory.config'):
         from rhinventory.public_search import get_public_search_data
         return jsonify(get_public_search_data())
 
+    @app.route('/public-asset/<int:asset_id>.json')
+    def public_asset_json(asset_id: int):
+        """The public data of an asset, from which herniarchiv.cz renders its page.
+        Hidden assets give 404 with `"hidden": true`, so herniarchiv.cz can explain why."""
+        from rhinventory.models.asset import Asset
+        from rhinventory.public_asset import get_public_asset, is_public
+        asset = db.session.get(Asset, asset_id)
+        if asset is None:
+            return jsonify({'hidden': False}), 404
+        if not is_public(asset):
+            return jsonify({'hidden': True}), 404
+        return jsonify(get_public_asset(asset))
+
     @app.route('/robots.txt')
     def robots():
         text = """

@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from typing import TypedDict
 
 from flask import url_for
@@ -56,9 +57,20 @@ def markdown_to_text(text: str | None) -> str | None:
     return Markup(markdown.markdown(text)).striptags()
 
 
-def get_primary_image_paths() -> dict[int, str]:
-    """Paths of the images to show for assets, respecting the privacy of files."""
-    files = db.session.execute(
+def image_path(file_id: int, filepath: str, has_thumbnail: bool) -> str | None:
+    """Path of an image file that browsers can show: its thumbnail, else the file itself.
+    None if neither is possible."""
+    if has_thumbnail:
+        return f'/files/{file_id}/thumb'
+    if filepath.lower().endswith(BROWSER_IMAGE_EXTENSIONS):
+        return f'/files/{file_id}'
+    return None
+
+
+def get_primary_image_paths(asset_ids: Collection[int] | None = None) -> dict[int, str]:
+    """Paths of the images to show for assets, respecting the privacy of files.
+    Without `asset_ids`, for all assets."""
+    query = (
         select(File.asset_id, File.id, File.filepath, File.has_thumbnail)
         .where(
             File.asset_id != None,
@@ -68,15 +80,17 @@ def get_primary_image_paths() -> dict[int, str]:
         )
         .order_by(File.asset_id, File.primary.desc(), File.has_thumbnail.desc(), File.filepath.asc())
     )
+    if asset_ids is not None:
+        query = query.where(File.asset_id.in_(asset_ids))
+    files = db.session.execute(query)
 
     paths: dict[int, str] = {}
     for asset_id, file_id, filepath, has_thumbnail in files:
         if asset_id in paths:
             continue
-        if has_thumbnail:
-            paths[asset_id] = f'/files/{file_id}/thumb'
-        elif filepath.lower().endswith(BROWSER_IMAGE_EXTENSIONS):
-            paths[asset_id] = f'/files/{file_id}'
+        path = image_path(file_id, filepath, has_thumbnail)
+        if path:
+            paths[asset_id] = path
     return paths
 
 
