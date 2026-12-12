@@ -34,10 +34,12 @@ def test_public_asset(anonymous_client: FlaskClient, db_session):
     asset = public_asset(
         "PMD 85-2", category=AssetCategory.computer, custom_code=96, model="85-2",
         serial="874016", product_codes=["VP-B-3"], note="Bez modulu Basic",
-        description="Some **bold** text", condition_new=AssetCondition.scuffed,
+        name_en="", description="Some **bold** text", description_en="Some **bold** text in English",
+        condition_new=AssetCondition.scuffed,
         made_public_at=datetime(2026, 6, 26, 12, 0),
         companies=[Company(name="Tesla Piešťany")], platforms=[Platform(name="PMD 85", slug="pmd-85")],
-        mediums=[Medium(name="Casette")], packaging=[Packaging(name="Case")],
+        mediums=[Medium(name="Casette", name_cs="Kazeta", name_en="Cassette")],
+        packaging=[Packaging(name="Case", name_cs="Pouzdro", name_en="")],
         hardware_type=HardwareType(name="Computer"), tags=[project_tag],
         files=[
             thumbnail, primary, tiff, dump,
@@ -69,7 +71,11 @@ def test_public_asset(anonymous_client: FlaskClient, db_session):
     assert data["category_exposes_number"] is True
     assert data["category"]["key"] == "computer"
     assert data["organization"]["name"] == "Testing z.s."
+    assert data["name_cs"] is None
+    assert data["name_en"] is None
     assert data["description"] == "Some **bold** text"
+    assert data["description_cs"] is None
+    assert data["description_en"] == "Some **bold** text in English"
     assert data["note"] == "Bez modulu Basic"
     assert data["model"] == "85-2"
     assert data["serial"] == "874016"
@@ -78,9 +84,18 @@ def test_public_asset(anonymous_client: FlaskClient, db_session):
     assert data["made_public_at"] == "2026-06-26T12:00:00"
     assert [company["name"] for company in data["companies"]] == ["Tesla Piešťany"]
     assert [platform["name"] for platform in data["platforms"]] == ["PMD 85"]
-    assert [medium["name"] for medium in data["mediums"]] == ["Casette"]
-    assert [packaging["name"] for packaging in data["packaging"]] == ["Case"]
+    assert [(m["name"], m["name_cs"], m["name_en"]) for m in data["mediums"]] == [
+        ("Casette", "Kazeta", "Cassette"),
+    ]
+    # An empty translation is no translation
+    assert [(p["name"], p["name_cs"], p["name_en"]) for p in data["packaging"]] == [
+        ("Case", "Pouzdro", None),
+    ]
+    assert [(p["name"], p["name_cs"], p["name_en"]) for p in data["platforms"]] == [
+        ("PMD 85", None, None),
+    ]
     assert data["hardware_type"]["name"] == "Computer"
+    assert "name_cs" not in data["companies"][0]
     assert data["tags"] == [{
         "id": project_tag.id, "name": "Projekt X", "list_path": data["tags"][0]["list_path"],
         "description": None, "url": "https://herniarchiv.cz/projects/x/",

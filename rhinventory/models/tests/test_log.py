@@ -100,7 +100,7 @@ def test_delete_logs_removed_links(db_session):
     db_session.delete(nes)
     db_session.commit()
     assert take_logs(db_session) == [
-        ("Platform", nes_id, "Delete", {"id": nes_id, "slug": "nes", "name": "NES", "last_used": None, "assets": [asset.id]}),
+        ("Platform", nes_id, "Delete", {"id": nes_id, "slug": "nes", "name": "NES", "last_used": None, "name_cs": None, "name_en": None, "assets": [asset.id]}),
     ]
 
 

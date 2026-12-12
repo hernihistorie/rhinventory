@@ -10,6 +10,7 @@ from rhinventory.db import DBEvent, LogItem, Medium, Location, Organization, Ass
 from rhinventory.models.aggregates.floppy_disk_capture import FloppyDiskCapture
 from rhinventory.models.aggregates.file import FileAggregate
 from rhinventory.models.asset_attributes import AssetTag, Company, CompanyAlias, Packaging, Platform
+from rhinventory.models.computers import HardwareType
 from rhinventory.util import slugify
 from rhinventory.admin_views import CustomModelView, ReadOnlyCustomModelView, AdminModelView, AssetView, TransactionView, FileView
 from rhinventory.admin_views.floppy_disk_capture import FloppyDiskCaptureView
@@ -36,8 +37,22 @@ class CustomIndexView(AdminIndexView):
 
 admin._set_admin_index_view(CustomIndexView()) # XXX this is not great
 
-class MediumView(CustomModelView):
-    column_default_sort = ('name', True)
+class TranslatedNameView(CustomModelView):
+    """For models with `TranslatedName`: the translations can be edited in the list."""
+    column_default_sort = ('name', False)
+    column_searchable_list = ['name', 'name_cs', 'name_en']
+    column_editable_list = ['name_cs', 'name_en']
+    column_labels = {'name_cs': 'Name (cs)', 'name_en': 'Name (en)'}
+    form_excluded_columns = ['assets', 'last_used']
+
+class MediumView(TranslatedNameView):
+    column_list = ('id', 'name', 'name_cs', 'name_en', 'last_used')
+
+class PackagingView(TranslatedNameView):
+    column_list = ('id', 'name', 'name_cs', 'name_en', 'last_used')
+
+class HardwareTypeView(TranslatedNameView):
+    column_list = ('id', 'name', 'name_cs', 'name_en', 'description')
 
 class UserView(AdminModelView):
     column_list = ('id', 'organization', 'username', 'github_login', 'read_access', 'write_access', 'admin')
@@ -52,10 +67,8 @@ class AssetTagView(CustomModelView):
     column_default_sort = ('id', True)
     details_template = 'admin/asset_tag/details.html'
 
-class PlatformView(CustomModelView):
-    column_list = ('id', 'name', 'slug', 'last_used')
-    column_default_sort = ('name', False)
-    column_searchable_list = ['name']
+class PlatformView(TranslatedNameView):
+    column_list = ('id', 'name', 'name_cs', 'name_en', 'slug', 'last_used')
     # The slug follows the name, so the inline "New" button on the asset form
     # can create a platform from just a name.
     form_excluded_columns = ['slug', 'assets', 'last_used']
@@ -88,7 +101,8 @@ def add_admin_views(admin: Admin) -> None:
     admin.add_view(PlatformView(Platform, db.session, category="Misc"))
     admin.add_view(MediumView(Medium, db.session, category="Misc"))
 
-    admin.add_view(CustomModelView(Packaging, db.session, category="Misc"))
+    admin.add_view(PackagingView(Packaging, db.session, category="Misc"))
+    admin.add_view(HardwareTypeView(HardwareType, db.session, category="Misc"))
     admin.add_view(AssetTagView(AssetTag, db.session, category="Misc"))
 
     admin.add_view(FloppyDiskCaptureView(FloppyDiskCapture, db.session, category="Misc"))

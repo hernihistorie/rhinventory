@@ -11,7 +11,8 @@ def test_public_search(anonymous_client: FlaskClient, db_session):
     hidden_tag = AssetTag(name="Hidden Tag")
     public_asset = Asset(
         organization_id=1, category=AssetCategory.computer, custom_code=12, name="Public Asset",
-        description="Some **bold** text", note="A note", product_codes=["ABC-1"], serial="123",
+        name_en="Public asset (en)", description="Some **bold** text",
+        description_cs="Nějaký **tučný** text", note="A note", product_codes=["ABC-1"], serial="123",
         _privacy=AssetPrivacy.public, tags=[public_tag], companies=[Company(name="Tesla")],
     )
     db_session.add_all([
@@ -33,7 +34,11 @@ def test_public_search(anonymous_client: FlaskClient, db_session):
     assert asset["slug"] == "public-asset"
     assert asset["code"] == "PC12"
     assert asset["product_codes"] == ["ABC-1"]
+    assert asset["name_cs"] is None
+    assert asset["name_en"] == "Public asset (en)"
     assert asset["description"] == "Some bold text"
+    assert asset["description_cs"] == "Nějaký tučný text"
+    assert asset["description_en"] is None
     assert asset["note"] == "A note"
     assert asset["tags"] == ["Public Tag"]
     assert asset["companies"] == ["Tesla"]

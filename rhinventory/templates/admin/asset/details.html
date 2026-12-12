@@ -145,6 +145,10 @@
                 <tr><td><strong>Category</strong></td>
                 <td>{{ model.category.name }}</td></tr>
                 {{ row('name') }}
+                {{ row('name_cs', 'Name (cs)') }}
+                {{ row('name_en', 'Name (en)') }}
+                {{ row('description_cs', 'Description (cs)', pre_line=True) }}
+                {{ row('description_en', 'Description (en)', pre_line=True) }}
                 {% if model.companies %}
                     <tr><td><strong>Companies</strong></td>
                     <td>{% for company in model.companies %}

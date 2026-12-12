@@ -21,10 +21,14 @@ class PublicSearchAsset(TypedDict):
     id: int
     slug: str
     name: str
+    name_cs: str | None
+    name_en: str | None
     code: str
     product_codes: list[str]
     serial: str | None
     description: str | None
+    description_cs: str | None
+    description_en: str | None
     note: str | None
     model: str | None
     tags: list[str]
@@ -121,10 +125,14 @@ def get_public_search_data() -> PublicSearchData:
                 'id': asset.id,
                 'slug': asset.slug,
                 'name': asset.name,
+                'name_cs': asset.name_cs or None,
+                'name_en': asset.name_en or None,
                 'code': asset.code_without_organization,
                 'product_codes': asset.product_codes or [],
                 'serial': asset.serial,
                 'description': markdown_to_text(asset.description),
+                'description_cs': markdown_to_text(asset.description_cs),
+                'description_en': markdown_to_text(asset.description_en),
                 'note': asset.note,
                 'model': asset.model,
                 'tags': [tag.name for tag in asset.tags],

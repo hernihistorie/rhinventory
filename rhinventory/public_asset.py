@@ -28,6 +28,12 @@ class PublicAttribute(TypedDict):
     list_path: str
 
 
+class PublicTranslatedAttribute(PublicAttribute):
+    """`name_cs` and `name_en` are None if not translated: show `name` then."""
+    name_cs: str | None
+    name_en: str | None
+
+
 class PublicTag(PublicAttribute):
     description: str | None
     url: str | None
@@ -99,11 +105,15 @@ class PublicAsset(TypedDict):
     id: int
     slug: str
     name: str
+    name_cs: str | None
+    name_en: str | None
     code: str
     category_exposes_number: bool
     category: PublicCategory
     organization: PublicOrganization | None
     description: str | None
+    description_cs: str | None
+    description_en: str | None
     note: str | None
     model: str | None
     serial: str | None
@@ -111,10 +121,10 @@ class PublicAsset(TypedDict):
     condition: str | None
     made_public_at: str | None
     companies: list[PublicAttribute]
-    platforms: list[PublicAttribute]
-    mediums: list[PublicAttribute]
-    packaging: list[PublicAttribute]
-    hardware_type: PublicAttribute | None
+    platforms: list[PublicTranslatedAttribute]
+    mediums: list[PublicTranslatedAttribute]
+    packaging: list[PublicTranslatedAttribute]
+    hardware_type: PublicTranslatedAttribute | None
     tags: list[PublicTag]
     images: list[PublicImage]
     files: list[PublicFile]
@@ -150,10 +160,20 @@ def asset_list_path(column: Column, value: str) -> str:
     raise LookupError(f"The asset list has no equality filter for {column}")
 
 
-def attribute(obj: Platform | Medium | Packaging | Company | HardwareType) -> PublicAttribute:
+def attribute(obj: Company | AssetTag) -> PublicAttribute:
     return {
         'id': obj.id,
         'name': obj.name,
+        'list_path': asset_list_path(type(obj).__table__.c.name, obj.name),
+    }
+
+
+def translated_attribute(obj: Platform | Medium | Packaging | HardwareType) -> PublicTranslatedAttribute:
+    return {
+        'id': obj.id,
+        'name': obj.name,
+        'name_cs': obj.name_cs or None,
+        'name_en': obj.name_en or None,
         'list_path': asset_list_path(type(obj).__table__.c.name, obj.name),
     }
 
@@ -248,6 +268,8 @@ def get_public_asset(asset: Asset) -> PublicAsset:
         'id': asset.id,
         'slug': asset.slug,
         'name': asset.name,
+        'name_cs': asset.name_cs or None,
+        'name_en': asset.name_en or None,
         'code': asset.code_without_organization,
         'category_exposes_number': asset.CATEGORY_EXPOSE_NUMBER,
         'category': {
@@ -261,6 +283,8 @@ def get_public_asset(asset: Asset) -> PublicAsset:
             'icon_url': organization.icon_url,
         },
         'description': asset.description or None,
+        'description_cs': asset.description_cs or None,
+        'description_en': asset.description_en or None,
         'note': asset.note or None,
         'model': asset.model or None,
         'serial': asset.serial or None,
@@ -268,10 +292,10 @@ def get_public_asset(asset: Asset) -> PublicAsset:
         'condition': None if asset.condition_new == AssetCondition.unknown else asset.condition_new.name,
         'made_public_at': isoformat(asset.made_public_at),
         'companies': [attribute(company) for company in asset.companies or []],
-        'platforms': [attribute(platform) for platform in asset.platforms or []],
-        'mediums': [attribute(medium) for medium in asset.mediums or []],
-        'packaging': [attribute(packaging) for packaging in asset.packaging or []],
-        'hardware_type': attribute(asset.hardware_type) if asset.hardware_type and asset.hardware_type.name else None,
+        'platforms': [translated_attribute(platform) for platform in asset.platforms or []],
+        'mediums': [translated_attribute(medium) for medium in asset.mediums or []],
+        'packaging': [translated_attribute(packaging) for packaging in asset.packaging or []],
+        'hardware_type': translated_attribute(asset.hardware_type) if asset.hardware_type and asset.hardware_type.name else None,
         'tags': [tag(asset_tag) for asset_tag in asset.tags or []],
         'images': images,
         'files': files,

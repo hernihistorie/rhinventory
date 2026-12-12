@@ -150,3 +150,43 @@ def test_asset_details_list_page_skips_private_assets_for_anonymous(anonymous_cl
     # The highlight script finds the row by its checkbox
     response = anonymous_client.get(f"/asset/?highlight={asset_id}")
     assert f'class="action-checkbox" value="{asset_id}"' in response.data.decode('utf-8')
+
+
+def test_asset_edit_translations(client: FlaskClient, db_session):
+    asset = Asset(organization_id=1, category=AssetCategory.rewritable_media, name="Disketa 1.3 M-DOS")
+    db_session.add(asset)
+    db_session.commit()
+
+    html = client.get(f"/asset/edit/?id={asset.id}").get_data(as_text=True)
+    for field in ("name_cs", "name_en", "description_cs", "description_en"):
+        assert f'name="{field}"' in html
+    assert "Name (en)" in html
+
+    response = client.post(f"/asset/edit/?id={asset.id}", data={
+        "organization": "1",
+        "category": AssetCategory.rewritable_media.name,
+        "name": "Disketa 1.3 M-DOS",
+        "name_en": "Floppy disk 1.3 M-DOS",
+        "description_en": "A floppy disk with **M-DOS**.",
+    })
+    assert response.status_code == 302
+
+    db_session.expire_all()
+    asset = db_session.get(Asset, asset.id)
+    assert asset.name == "Disketa 1.3 M-DOS"
+    assert asset.name_en == "Floppy disk 1.3 M-DOS"
+    assert asset.description_en == "A floppy disk with **M-DOS**."
+
+    html = client.get(f"/asset/details/?id={asset.id}").get_data(as_text=True)
+    assert "Name (en)" in html
+    assert "Floppy disk 1.3 M-DOS" in html
+
+    html = client.get("/asset/?search=Floppy").get_data(as_text=True)
+    assert "Disketa 1.3 M-DOS" in html
+
+
+def test_asset_bulk_new_has_no_translations(client: FlaskClient):
+    html = client.get("/asset/bulk_new/?category=game").get_data(as_text=True)
+    assert 'name="name"' in html
+    assert 'name="name_en"' not in html
+    assert 'name="description_en"' not in html

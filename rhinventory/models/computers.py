@@ -3,6 +3,7 @@ from sqlalchemy import Column, Integer, Numeric, String, Text, \
 from sqlalchemy.orm import relationship
 
 from rhinventory.extensions import db
+from rhinventory.models.asset_attributes import TranslatedName
 
 class Benchmark(db.Model):
     id          = Column(Integer, primary_key=True)
@@ -86,7 +87,7 @@ class Hardware(db.Model):
         return "PK{0} {1}".format(str(self.id).zfill(4), self.name)
 
 
-class HardwareType(db.Model):
+class HardwareType(db.Model, TranslatedName):
     __tablename__ = 'hardware_type'
     id          = Column(Integer, primary_key=True)
     name        = Column(String(255))

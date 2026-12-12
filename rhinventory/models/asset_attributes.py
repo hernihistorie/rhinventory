@@ -12,6 +12,11 @@ class SimpleAssetAttribute():
     def __str__(self) -> str:
         return f"{self.name}"
 
+class TranslatedName():
+    """Names in Czech and English for herniarchiv.cz, which shows `name` if one is missing."""
+    name_cs: Mapped[str | None] = mapped_column(String, nullable=True)
+    name_en: Mapped[str | None] = mapped_column(String, nullable=True)
+
 def asset_n_to_n_table(other_table: db.Model) -> Table:
     other_name = other_table.__name__.lower()
     return Table(
@@ -22,7 +27,7 @@ def asset_n_to_n_table(other_table: db.Model) -> Table:
         UniqueConstraint("asset_id", f"{other_name}_id", name=f"uq_asset_{other_name}"),
     )
 
-class Platform(db.Model, SimpleAssetAttribute):
+class Platform(db.Model, SimpleAssetAttribute, TranslatedName):
     __tablename__ = 'platforms'
     id: int          = Column(Integer, primary_key=True)  # type: ignore
     slug: str        = Column(String, nullable=False)  # type: ignore
@@ -52,7 +57,7 @@ class AssetTag(db.Model, SimpleAssetAttribute):
 
 asset_tag_table = asset_n_to_n_table(AssetTag)
 
-class Packaging(db.Model, SimpleAssetAttribute):
+class Packaging(db.Model, SimpleAssetAttribute, TranslatedName):
     __tablename__ = 'packagings'
     id: int          = Column(Integer, primary_key=True)  # type: ignore
     name: str        = Column(String, nullable=False)  # type: ignore
@@ -68,7 +73,7 @@ class AssetPackaging(db.Model):
     #asset = relationship("Asset")
     #packaging = relationship(Packaging)
 
-class Medium(db.Model, SimpleAssetAttribute):
+class Medium(db.Model, SimpleAssetAttribute, TranslatedName):
     __tablename__ = 'media'
     id: int          = Column(Integer, primary_key=True)  # type: ignore
     name: str        = Column(String, nullable=False)  # type: ignore

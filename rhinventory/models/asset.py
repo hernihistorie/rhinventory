@@ -96,11 +96,17 @@ class Asset(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey('assets.id'))
     name: Mapped[str] = mapped_column(String, nullable=False)
+    # Translations for herniarchiv.cz.  `name` and `description` are the originals and
+    # are shown where a translation is missing.
+    name_cs: Mapped[str | None] = mapped_column(String)
+    name_en: Mapped[str | None] = mapped_column(String)
     manufacturer: Mapped[str | None] = mapped_column(String)  # TODO remove
     model: Mapped[str | None] = mapped_column(String)
     custom_code: Mapped[int | None] = mapped_column()
     note: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
+    description_cs: Mapped[str | None] = mapped_column(Text)
+    description_en: Mapped[str | None] = mapped_column(Text)
     serial: Mapped[str | None] = mapped_column(String)
 
     product_codes: Mapped[list[str] | None] = mapped_column(ARRAY(String))

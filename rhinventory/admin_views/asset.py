@@ -87,6 +87,8 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
         'category',
         'custom_code',
         'name',
+        'name_cs',
+        'name_en',
 #        'manufacturer',
         'companies',
 #        'location',
@@ -101,6 +103,8 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
 #        'functionality',
 #        'status',
         'description',
+        'description_cs',
+        'description_en',
         'note',
         'privacy',
         'tags',
@@ -111,6 +115,10 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
 #        'children',
     ]
     
+    # Bulk create makes one asset per line of the name, so a translation would be wrong
+    # for all but one of them.
+    TRANSLATION_FORM_COLUMNS = {'name_cs', 'name_en', 'description_cs', 'description_en'}
+
     form_columns_categories: dict[str, Union[AssetCategory, Iterable[AssetCategory]]] = {
         'hardware_type': AssetCategory.computer_component,
         'platforms': PRODUCT_ASSET_CATEGORIES,
@@ -181,8 +189,16 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
     column_searchable_list = [
         'id',
         'name',
+        'name_cs',
+        'name_en',
         'serial',
     ]
+    column_labels = {
+        'name_cs': 'Name (cs)',
+        'name_en': 'Name (en)',
+        'description_cs': 'Description (cs)',
+        'description_en': 'Description (en)',
+    }
     column_sortable_list = [
         'id',
         'name',
@@ -627,6 +643,8 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
                     form_column_categories = [form_column_categories]
                 if category not in form_column_categories:
                     continue
+            if bulk and var in self.TRANSLATION_FORM_COLUMNS:
+                continue
             form_columns.append(var)
         
         if bulk:

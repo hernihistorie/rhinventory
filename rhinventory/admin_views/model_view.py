@@ -40,6 +40,17 @@ class CustomModelView(ModelView):
             abort(403)
         return super().ajax_lookup()
 
+    # Flask-Admin lets everyone who can open a view edit its list in place, so only
+    # show the editable cells to users who can edit, and refuse the others.
+    def is_editable(self, name):
+        return self.can_edit and super().is_editable(name)
+
+    @expose('/ajax/update/', methods=('POST',))
+    def ajax_update(self):
+        if not self.can_edit:
+            abort(403)
+        return super().ajax_update()
+
 class ReadOnlyCustomModelView(CustomModelView):
     can_edit = False
     can_create = False
