@@ -1,16 +1,18 @@
 from collections.abc import Collection
+from datetime import datetime
 from typing import TypedDict
 
 from flask import url_for
 import markdown
 from markupsafe import Markup
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select, union_all
 from sqlalchemy.orm import selectinload
 
 from rhinventory.extensions import db
 from rhinventory.db import Asset, File, IMAGE_CATEGORIES
 from rhinventory.models.asset_attributes import AssetTag
 from rhinventory.models.enums import PUBLIC_PRIVACIES
+from rhinventory.models.log import LogItem
 
 
 # Files without a thumbnail can only be shown as they are, which rules out formats like TIFF
@@ -36,6 +38,8 @@ class PublicSearchAsset(TypedDict):
     platforms: list[str]
     mediums: list[str]
     image: str | None
+    # ISO date and time without a time zone, for the sitemap of herniarchiv.cz
+    updated_at: str | None
 
 
 class PublicSearchTag(TypedDict):
@@ -98,6 +102,32 @@ def get_primary_image_paths(asset_ids: Collection[int] | None = None) -> dict[in
     return paths
 
 
+def get_last_changes() -> dict[int, datetime]:
+    """The time of the last change of each asset or of one of its files, from the log.
+    Assets without log items are not in the result."""
+    asset_changes = (
+        select(LogItem.object_id.label('asset_id'), LogItem.datetime)
+        .where(LogItem.table == 'Asset')
+    )
+    file_changes = (
+        select(File.asset_id.label('asset_id'), LogItem.datetime)
+        .join(File, File.id == LogItem.object_id)
+        .where(LogItem.table == 'File', File.asset_id != None)
+    )
+    changes = union_all(asset_changes, file_changes).subquery()
+    rows = db.session.execute(
+        select(changes.c.asset_id, func.max(changes.c.datetime)).group_by(changes.c.asset_id)
+    )
+    return {asset_id: changed_at for asset_id, changed_at in rows}
+
+
+def updated_at(asset: Asset, last_change: datetime | None) -> str | None:
+    """The time of the last change of the asset: the latest of its last logged change, the
+    time when it became public and the time when it was created.  None if none is known."""
+    times = [time for time in (last_change, asset.made_public_at, asset.created_at) if time]
+    return max(times).isoformat() if times else None
+
+
 def get_public_search_data() -> PublicSearchData:
     """Everything public that herniarchiv.cz makes searchable.  It builds its search
     index from this, so nothing hidden from visitors may end up here."""
@@ -118,6 +148,7 @@ def get_public_search_data() -> PublicSearchData:
         select(AssetTag).where(AssetTag.assets.any(public_assets)).order_by(AssetTag.id)
     )
     image_paths = get_primary_image_paths()
+    last_changes = get_last_changes()
 
     return {
         'assets': [
@@ -140,6 +171,7 @@ def get_public_search_data() -> PublicSearchData:
                 'platforms': [platform.name for platform in asset.platforms],
                 'mediums': [medium.name for medium in asset.mediums],
                 'image': image_paths.get(asset.id),
+                'updated_at': updated_at(asset, last_changes.get(asset.id)),
             }
             for asset in assets
         ],

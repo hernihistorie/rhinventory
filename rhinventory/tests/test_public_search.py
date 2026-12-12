@@ -1,9 +1,13 @@
+from datetime import datetime
+
 from flask.testing import FlaskClient
+from sqlalchemy import delete
 
 from rhinventory.models.asset import Asset, AssetCategory
 from rhinventory.models.asset_attributes import AssetTag, Company
 from rhinventory.models.enums import Privacy as AssetPrivacy
 from rhinventory.models.file import File, FileCategory, FileStore, Privacy
+from rhinventory.models.log import LogEvent, LogItem
 
 
 def test_public_search(anonymous_client: FlaskClient, db_session):
@@ -79,4 +83,44 @@ def test_public_search_images(anonymous_client: FlaskClient, db_session):
         "No thumbnail": f"/files/{no_thumbnail.id}",
         "Undisplayable": None,
         "Not an image": None,
+    }
+
+
+def test_public_search_updated_at(anonymous_client: FlaskClient, db_session):
+    def asset(name: str, **kwargs) -> Asset:
+        return Asset(organization_id=1, category=AssetCategory.game, name=name,
+                     _privacy=AssetPrivacy.public, **kwargs)
+
+    logged = asset("Logged", created_at=datetime(2020, 1, 1))
+    file_changed = asset("File changed")
+    file = File(filepath="a.jpg", storage=FileStore.local, category=FileCategory.image,
+                privacy=Privacy.public, asset=file_changed)
+    made_public = asset("Made public", created_at=datetime(2020, 1, 1),
+                        made_public_at=datetime(2021, 1, 1))
+    unknown = asset("Unknown")
+    db_session.add_all([logged, file_changed, file, made_public, unknown])
+    db_session.commit()
+    # Only the log items of this test count, not the ones that the commit wrote
+    db_session.execute(delete(LogItem))
+    db_session.add_all([
+        LogItem(table="Asset", object_id=logged.id, event=LogEvent.Update,
+                datetime=datetime(2022, 1, 1)),
+        LogItem(table="Asset", object_id=logged.id, event=LogEvent.Update,
+                datetime=datetime(2023, 5, 6, 7, 8, 9)),
+        LogItem(table="Asset", object_id=file_changed.id, event=LogEvent.Create,
+                datetime=datetime(2022, 1, 1)),
+        LogItem(table="File", object_id=file.id, event=LogEvent.Update,
+                datetime=datetime(2024, 1, 1)),
+        # A log item of a different table with the same id must not count
+        LogItem(table="Company", object_id=unknown.id, event=LogEvent.Update,
+                datetime=datetime(2025, 1, 1)),
+    ])
+    db_session.commit()
+
+    response = anonymous_client.get("/public-search.json")
+    assert {asset["name"]: asset["updated_at"] for asset in response.json["assets"]} == {
+        "Logged": "2023-05-06T07:08:09",
+        "File changed": "2024-01-01T00:00:00",
+        "Made public": "2021-01-01T00:00:00",
+        "Unknown": None,
     }
