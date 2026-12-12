@@ -11,11 +11,12 @@
 
 {% block head_meta %}
     {{ super() }}
-    <link rel="canonical" href="{{ model.url }}">
+    {% set page_url = canonical_url('asset.details_view', id=model.id, slug=model.slug or None) %}
+    <link rel="canonical" href="{{ page_url }}">
 
     <meta property="og:title" content="HH{{model.id}} {{ model.name }}">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ model.url }}">
+    <meta property="og:url" content="{{ page_url }}">
     {% set primary_image = model.get_primary_image() %}
     {% if primary_image -%}
         <meta property="og:image" content="{{ primary_image.url_thumbnail }}">

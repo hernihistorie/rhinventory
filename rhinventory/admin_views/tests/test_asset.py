@@ -1,3 +1,4 @@
+import pytest
 from flask.testing import FlaskClient
 
 from rhinventory.admin_views.asset import AssetView
@@ -190,3 +191,32 @@ def test_asset_bulk_new_has_no_translations(client: FlaskClient):
     assert 'name="name"' in html
     assert 'name="name_en"' not in html
     assert 'name="description_en"' not in html
+
+
+CANONICAL_EMBED_HEADERS = {'X-Forwarded-Prefix': '/inventory/_frame', 'X-Haweb-Embed': '1'}
+
+
+@pytest.mark.parametrize("headers", [{}, CANONICAL_EMBED_HEADERS])
+def test_asset_details_canonical_url_on_haweb(client: FlaskClient, db_session, app, headers):
+    app.config["HAWEB_INVENTORY_URL"] = "https://herniarchiv.cz/inventory/"
+    asset = Asset(organization_id=1, category=AssetCategory.game, name="PMD 85-2")
+    nameless = Asset(organization_id=1, category=AssetCategory.game, name="???")
+    db_session.add_all([asset, nameless])
+    db_session.commit()
+
+    html = client.get(f"/asset/{asset.id}", headers=headers).get_data(as_text=True)
+    url = f"https://herniarchiv.cz/inventory/asset/{asset.id}-pmd-85-2"
+    assert f'<link rel="canonical" href="{url}">' in html
+    assert f'<meta property="og:url" content="{url}">' in html
+
+    html = client.get(f"/asset/{nameless.id}", headers=headers).get_data(as_text=True)
+    assert f'<link rel="canonical" href="https://herniarchiv.cz/inventory/asset/{nameless.id}">' in html
+
+
+def test_asset_details_canonical_url_without_haweb(client: FlaskClient, db_session):
+    asset = Asset(organization_id=1, category=AssetCategory.game, name="PMD 85-2")
+    db_session.add(asset)
+    db_session.commit()
+
+    html = client.get(f"/asset/{asset.id}").get_data(as_text=True)
+    assert f'<link rel="canonical" href="http://localhost/asset/{asset.id}-pmd-85-2">' in html

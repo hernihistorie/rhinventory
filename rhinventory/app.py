@@ -141,6 +141,18 @@ def create_app(config_object='rhinventory.config'):
 
     app.jinja_env.filters['site_url'] = site_url
 
+    def canonical_url(endpoint: str, **values) -> str:
+        """Absolute URL of a page for search engines and link previews.  Public pages
+        are on herniarchiv.cz if HAWEB_INVENTORY_URL is set, as visitors who are not
+        logged in are redirected there."""
+        haweb_url = app.config.get('HAWEB_INVENTORY_URL')
+        if haweb_url:
+            path = url_for(endpoint, **values).removeprefix(request.script_root)
+            return haweb_url.rstrip('/') + path
+        return url_for(endpoint, _external=True, **values)
+
+    app.jinja_env.globals['canonical_url'] = canonical_url
+
     md = markdown.Markdown(extensions=['meta'])
     app.jinja_env.filters['markdown'] = lambda text: Markup(md.convert(text))
 
