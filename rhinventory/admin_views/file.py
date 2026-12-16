@@ -31,6 +31,7 @@ from rhinventory.admin_views.utils import visible_to_current_user
 from rhinventory.datatypes.hashes import BLAKE3Hash, Hashes, MD5Hash, SHA256Hash
 from rhinventory.db import Asset, File, FileCategory, get_next_file_batch_number, log
 from rhinventory.extensions import db, simple_eval
+from rhinventory.files.store_health import store_health
 from rhinventory.files.utils import get_dropzone_files, get_dropzone_path
 from rhinventory.forms import DropzoneFileForm, FileAssignForm, FileForm, asset_lookup_loader
 from rhinventory.models.enums import Privacy
@@ -64,6 +65,14 @@ def calculate_file_hashes(file: BufferedReader | FileStorage) -> Hashes:
         blake3=BLAKE3Hash(hash_blake3.digest())
     )
     return hashes
+
+
+def require_default_file_store() -> None:
+    """Raise `FileStoreUnavailable` unless the store uploads go to can be reached."""
+    file_store = FileStore(current_app.config['DEFAULT_FILE_STORE'])
+    files_dir = current_app.config['FILE_STORE_LOCATIONS'][file_store.value]
+    assert isinstance(files_dir, str)
+    store_health().stat(file_store, files_dir)
 
 
 def upload_file(file: FileStorage | Path, category: int | FileCategory=0, batch_number: int | None=None, privacy: int | Privacy=Privacy.private_implicit, user: User | None=None) -> File:
@@ -100,6 +109,7 @@ def upload_file(file: FileStorage | Path, category: int | FileCategory=0, batch_
         raise DuplicateFile("Duplicate file", matching_file)
 
     # Save the file, partially accounting for filename collisions
+    require_default_file_store()
     file_store = FileStore(current_app.config['DEFAULT_FILE_STORE'])
     files_dir = current_app.config['FILE_STORE_LOCATIONS'][file_store.value]
     assert isinstance(files_dir, str)
@@ -224,6 +234,8 @@ class FileView(CustomModelView):
             if request.form.get('xhr', False):
                 return jsonify(error=True, form_errors=form.errors), 400
         if request.method == 'POST' and form.validate():
+            # Before saving any file, rather than leaving the first few without database rows
+            require_default_file_store()
             files: list[File] = []
             image_files: list[File] = []
             num_files = len(request.files.getlist("files"))
@@ -321,6 +333,7 @@ class FileView(CustomModelView):
         dropzone_form = DropzoneFileForm(request.form, batch_number=batch_number)
 
         if request.method == 'POST' and dropzone_form.validate():
+            require_default_file_store()
             duplicate_files: list[tuple[str | None, File]] = []
             for filepath in dropzone_files:
                 try:
@@ -432,6 +445,7 @@ class FileView(CustomModelView):
         id = get_mdict_item_or_list(request.args, 'id')
         model = self.get_one(id)
         assert isinstance(model, File)
+        model.require_file_store()
 
         if model.make_thumbnail():
             db.session.add(model)
@@ -462,6 +476,7 @@ class FileView(CustomModelView):
                     return 'NG', 200, {'HX-Refresh': 'true'}
                 return redirect(url_for("file.details_view", id=id))
 
+            model.require_file_store()
             model.rotate(rotation)
             db.session.add(model)
             log("Update", model, user=current_user, action="rotate", rotation=rotation)
@@ -556,6 +571,7 @@ class FileView(CustomModelView):
         id = get_mdict_item_or_list(request.args, 'id')
         model = self.get_one(id)
         assert isinstance(model, File)
+        model.require_file_store()
 
         model.delete()
         db.session.add(model)

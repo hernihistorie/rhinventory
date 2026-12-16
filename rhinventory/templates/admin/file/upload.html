@@ -151,6 +151,12 @@
                                 document.querySelector("#progressText").classList.add('text-error');
                                 formElem.querySelector('input[type=submit]').disabled = false;
                                 window.onbeforeunload = null;
+                            } else if (xhr.status === 503) {
+                                fail = true;
+                                document.querySelector("#progressText").innerHTML = uploadedCount + "/" + totalFileCount + " - File storage (NAS) can't be reached right now, try again later.";
+                                document.querySelector("#progressText").classList.add('text-error');
+                                formElem.querySelector('input[type=submit]').disabled = false;
+                                window.onbeforeunload = null;
                             } else {
                                 fail = true;
                                 document.querySelector("#progressText").innerHTML = uploadedCount + "/" + totalFileCount + " - ERROR: " + xhr.status;

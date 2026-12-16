@@ -88,6 +88,10 @@ The proxy doesn't serve files. It redirects `/inventory/_frame/files/...` to rhi
 
 `X_ACCEL_REDIRECT_LOCATIONS` lists which stores nginx serves, e.g. `local=/_files/local/,coruscant=/_files/coruscant/`.  Only list a store once nginx (user `www-data`) can read its files, or downloads from it will fail with 404 or 403.  Files in stores that aren't listed are sent by Flask, as is everything when the setting is empty (the default, and the way to run without nginx).
 
+### When a file store is down
+
+In production all file stores are on coruscant (the NAS) over an rclone mount.  When the NAS is down, a lookup on the mount blocks until rclone gives up, so rhinventory only waits `FILE_STORE_TIMEOUT` seconds (default 3) on a store, and then leaves it alone for `FILE_STORE_RETRY_AFTER` seconds (default 30; see `rhinventory/files/store_health.py`).  Meanwhile pages still load and show a banner, thumbnails show a "NAS offline" placeholder, and downloads, uploads and other file actions fail with 503.
+
 ## How to run scripts
 
 `PYTHONPATH=. python scripts/script.py`

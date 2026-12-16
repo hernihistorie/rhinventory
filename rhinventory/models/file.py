@@ -12,6 +12,7 @@ from sqlalchemy.orm import Relationship, relationship, Mapped, mapped_column
 from PIL import Image, ImageEnhance, ImageOps
 
 from rhinventory.files.hh_code import find_hh_code_suggestion, parse_hh_code
+from rhinventory.files.store_health import FileStoreUnavailable, store_health
 from rhinventory.models.enums import Privacy
 from rhinventory.models.user import User
 if TYPE_CHECKING:
@@ -148,9 +149,13 @@ class File(db.Model):
         return '.'.join(path) 
     
     def thumbnail_file_exists(self) -> bool:
+        """False if the store is unreachable too; check `file_store_available` after this."""
         if not self.file_store_configured:
             return False
-        return os.path.exists(self.full_filepath_thumbnail)
+        try:
+            return store_health().exists(self.storage, self.full_filepath_thumbnail)
+        except FileStoreUnavailable:
+            return False
     
     @property
     def filename(self) -> str:
@@ -172,6 +177,19 @@ class File(db.Model):
     def file_store_configured(self) -> bool:
         """Whether this instance can reach the store this file lives in."""
         return current_app.config['FILE_STORE_LOCATIONS'][self.storage.value] is not None
+
+    @property
+    def file_store_available(self) -> bool:
+        """Whether the store this file lives in isn't known to be down.  Doesn't touch it."""
+        return self.file_store_configured and store_health().is_available(self.storage)
+
+    def require_file_store(self) -> None:
+        """Raise `FileStoreUnavailable` unless this file's store can be reached.
+
+        Call this before working with the file, so that a store that is down fails the
+        request quickly rather than hanging it.
+        """
+        store_health().stat(self.storage, self._file_store_path)
 
     @property
     def _file_store_path(self) -> str:

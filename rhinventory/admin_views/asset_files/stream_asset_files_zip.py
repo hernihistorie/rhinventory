@@ -1,5 +1,4 @@
 from typing import Iterable
-import os
 from datetime import datetime
 from stat import S_IFREG
 from dataclasses import dataclass
@@ -7,6 +6,7 @@ from dataclasses import dataclass
 from stream_zip import ZIP_AUTO, stream_zip
 
 from rhinventory.db import Asset, File
+from rhinventory.files.store_health import store_health
 
 @dataclass
 class AssetZipMember:
@@ -24,7 +24,12 @@ def stream_asset_files_zip(assets: Iterable[Asset]) -> Iterable[bytes]:
         used_names: set[str] = set()
         for file in asset.files:
             assert isinstance(file, File)
-            if file.is_deleted or not os.path.exists(file.full_filepath):
+            if file.is_deleted:
+                continue
+            # Raises FileStoreUnavailable before anything is streamed if the store is down
+            try:
+                stat = store_health().stat(file.storage, file.full_filepath)
+            except FileNotFoundError:
                 continue
             name = file.filename
             if name in used_names:
@@ -37,7 +42,7 @@ def stream_asset_files_zip(assets: Iterable[Asset]) -> Iterable[bytes]:
             members.append(AssetZipMember(
                 zip_name=f"hh{asset.id}/{name}",
                 filepath=file.full_filepath,
-                size=os.path.getsize(file.full_filepath),
+                size=stat.st_size,
                 modified_at=file.upload_date or datetime.now(),
             ))
 

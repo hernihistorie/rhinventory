@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
+  <title>Thumbnail unavailable: the file store can't be reached right now</title>
+  <rect width="320" height="240" fill="#e6e6e6"/>
+  <g fill="none" stroke="#8c8c8c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M118 150h-14a26 26 0 0 1 0-52 40 40 0 0 1 77-10 30 30 0 0 1 35 30 18 18 0 0 1 0 32h-20"/>
+    <path d="M124 84l72 96"/>
+  </g>
+  <text x="160" y="214" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#6e6e6e">NAS offline</text>
+</svg>

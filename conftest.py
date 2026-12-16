@@ -198,3 +198,38 @@ def test_photos_dir() -> Path:
 @pytest.fixture()
 def test_image() -> Path:
     return REPO_ROOT / "tests" / "data" / "test_image.png"
+
+
+@pytest.fixture()
+def file_store_down(app, monkeypatch):
+    """Make the local file store act like a network mount whose server is down.
+
+    Call the returned function with "hang" to make looking up files in the store block,
+    as in rclone's FUSE mount when the NAS doesn't answer, or with "eio" to make it fail
+    with EIO, as it does once rclone gives up.  Requests wait 0.1 s on the store.
+    """
+    import errno
+    import threading
+
+    store_dir = os.path.abspath(app.config['FILE_STORE_LOCATIONS']['local'])
+    release = threading.Event()
+    mode: list[str] = []
+    real_stat = os.stat
+
+    def stat(path, *args, **kwargs):
+        if mode and os.path.abspath(path).startswith(store_dir):
+            if mode[0] == "hang":
+                release.wait()
+            else:
+                raise OSError(errno.EIO, "Input/output error", path)
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "stat", stat)
+    app.extensions['file_store_health'].timeout = 0.1
+
+    def set_mode(how: str) -> None:
+        assert how in ("hang", "eio")
+        mode[:] = [how]
+
+    yield set_mode
+    release.set()

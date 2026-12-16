@@ -37,3 +37,17 @@ def test_asset_download_files(client: FlaskClient, db_session):
     with zipfile.ZipFile(io.BytesIO(response.data)) as zf:
         assert zf.namelist() == [f"hh{asset_id}/{filepath}"]
         assert zf.read(f"hh{asset_id}/{filepath}") == contents
+
+
+def test_asset_download_files_store_down(client: FlaskClient, db_session, file_store_down):
+    asset = Asset(organization_id=1, category=AssetCategory.game, name="Zip Test Asset")
+    db_session.add(asset)
+    db_session.commit()
+    file = File(filepath="on_the_nas.bin", storage=FileStore.local, category=FileCategory.dump, asset_id=asset.id)
+    db_session.add(file)
+    db_session.commit()
+    file_store_down("hang")
+
+    response = client.get(f"/asset/download_files/?asset_id=[{asset.id}]")
+
+    assert response.status_code == 503

@@ -81,6 +81,16 @@
     {{ super() }}
 {% endblock %}
 
+{% block messages %}
+    {% if unavailable_file_stores %}
+        <div class="alert alert-error">
+            NAS je nedostupný, soubory se nenačtou.
+            <small>({{ unavailable_file_stores | map(attribute='value') | join(', ') }})</small>
+        </div>
+    {% endif %}
+    {{ super() }}
+{% endblock %}
+
 {% block tail %}
     {% if g.debug %}
         <div style="max-width: 200px; margin: auto; text-align: center;">
@@ -102,4 +112,4 @@
     <script>
         $('[rel=tooltip]').tooltip({'animation': false, 'html': true});
     </script>
-{% endblock %}
+{% endblock %}

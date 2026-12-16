@@ -2,7 +2,7 @@ import mimetypes
 import typing
 import urllib.parse
 
-from flask import Flask, current_app, redirect, url_for, send_file, Response, abort, request, session, jsonify, g
+from flask import Flask, current_app, redirect, url_for, send_file, send_from_directory, Response, abort, request, session, jsonify, g
 from markupsafe import Markup
 import sentry_sdk
 from flask_login import current_user, login_required, login_user, logout_user
@@ -11,11 +11,14 @@ from flask_bootstrap import Bootstrap5
 import flask_sqlalchemy.record_queries
 import markdown
 import msgspec
+from werkzeug.exceptions import ServiceUnavailable
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.wrappers.response import Response
 
 from rhinventory.event_store.event_store import EventNamespaceName, EventStore
 from rhinventory.extensions import db, admin, github, login_manager
+from rhinventory.files import store_health
+from rhinventory.files.store_health import FileStoreUnavailable
 from rhinventory.admin import CustomIndexView, add_admin_views
 from rhinventory.db import User, File
 from rhinventory.admin_views.utils import visible_to_current_user
@@ -37,7 +40,16 @@ def send_stored_file(file: File, path: str, full_path: str, etag: str | bool) ->
     nginx instead gets an empty response with an `X-Accel-Redirect` header, and serves
     the file from an internal location itself, including range requests and conditional
     requests with its own `ETag` and `Last-Modified`.
+
+    The file is first looked up with a timeout, so that neither a gunicorn thread nor an
+    nginx worker (which would block every site it serves) waits on a store that is down.
+    This raises `FileStoreUnavailable` if it is, and 404s if the file is missing.
     """
+    try:
+        store_health.store_health().stat(file.storage, full_path)
+    except FileNotFoundError:
+        abort(404)
+
     location = current_app.config['X_ACCEL_REDIRECT_LOCATIONS'].get(file.storage.value)
     if location is None:
         return send_file(full_path, etag=etag)
@@ -81,6 +93,7 @@ def create_app(config_object='rhinventory.config'):
 
     app.config.SQLALCHEMY_RECORD_QUERIES = True
     db.init_app(app)
+    store_health.init_app(app)
     admin.init_app(app,
         index_view=CustomIndexView(
             name='Úvod',
@@ -227,7 +240,16 @@ def create_app(config_object='rhinventory.config'):
             isinstance=isinstance,
             list=list,
             request_uri=request.url,
-            get_recorded_queries = flask_sqlalchemy.record_queries.get_recorded_queries
+            get_recorded_queries = flask_sqlalchemy.record_queries.get_recorded_queries,
+            unavailable_file_stores=store_health.store_health().unavailable_stores(),
+        )
+
+    @app.errorhandler(FileStoreUnavailable)
+    def file_store_unavailable(e: FileStoreUnavailable):
+        return ServiceUnavailable(
+            description=f"Files in {e.store.value} can't be reached right now, "
+                        "probably because the NAS is down.  Please try again later.",
+            retry_after=int(store_health.store_health().retry_after),
         )
 
     @app.before_request
@@ -428,7 +450,16 @@ Disallow: *
                 abort(404)
             if file.md5:
                 etag = f'{etag}-thumb'
-            return send_stored_file(file, file.filepath_thumbnail, file.full_filepath_thumbnail, etag)
+            try:
+                return send_stored_file(file, file.filepath_thumbnail, file.full_filepath_thumbnail, etag)
+            except FileStoreUnavailable:
+                # A placeholder, so that pages full of thumbnails don't look broken
+                response = send_from_directory(app.static_folder, 'img/thumbnail_unavailable.svg',
+                                               conditional=False, etag=False, last_modified=None)
+                response.status_code = 503
+                response.retry_after = int(store_health.store_health().retry_after)
+                response.headers['Cache-Control'] = 'no-store'
+                return response
         return send_stored_file(file, file.filepath, file.full_filepath, etag)
         
     @app.route('/admin/<path:path>')

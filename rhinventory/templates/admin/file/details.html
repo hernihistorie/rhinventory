@@ -12,6 +12,8 @@
         </div>
     {% endif %}
 
+    {# Before file_store_available, which this can turn False #}
+    {% set thumbnail_exists = model.has_thumbnail and model.thumbnail_file_exists() %}
     <div style="margin: 8px 0 8px 0; display: flex; justify-content: space-between;">
         <div>
             {% if not model.file_store_configured %}
@@ -19,7 +21,12 @@
                     File is stored in {{ model.storage.value }}, which is not configured
                     on this instance -- it cannot be read or downloaded here.
                 </div>
-            {% elif model.has_thumbnail and not model.thumbnail_file_exists() %}
+            {% elif not model.file_store_available %}
+                <div class="text-error">
+                    File is stored in {{ model.storage.value }}, which can't be reached
+                    right now -- it cannot be read or downloaded until it is back.
+                </div>
+            {% elif model.has_thumbnail and not thumbnail_exists %}
                 <div class="text-error">
                     File has thumbnail entry in DB, but file is missing!
                 </div>
@@ -31,7 +38,7 @@
                 {% endif %}
             </a>
             {% if model.is_image and admin_view.can_edit %}
-                {% if model.has_thumbnail and model.thumbnail_file_exists() %}
+                {% if thumbnail_exists %}
                     <a href="{{ model.url_thumbnail }}" class="btn btn-secondary">Thumbnail</a>
                 {% else %}
                     <form method="POST" action="{{ url_for('file.make_thumbnail_view', id=model.id) }}" style="display: inline;">

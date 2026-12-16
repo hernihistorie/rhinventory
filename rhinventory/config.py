@@ -33,6 +33,11 @@ X_ACCEL_REDIRECT_LOCATIONS: dict[str, str] = env.dict('X_ACCEL_REDIRECT_LOCATION
 for _store in X_ACCEL_REDIRECT_LOCATIONS:
     assert _store in FILE_STORE_LOCATIONS, f"Invalid file store in X_ACCEL_REDIRECT_LOCATIONS: {_store}"
 
+# How long a request waits on a file store before treating it as down, and for how
+# long it is then left alone (see rhinventory/files/store_health.py).
+FILE_STORE_TIMEOUT: float = env.float('FILE_STORE_TIMEOUT', default=3.0)
+FILE_STORE_RETRY_AFTER: int = env.int('FILE_STORE_RETRY_AFTER', default=30)
+
 DROPZONE_PATH: str = env.str('DROPZONE_PATH', default='dropzone')
 
 MULTIPROCESSING_ENABLED: bool = env.bool("MULTIPROCESSING_ENABLED")
