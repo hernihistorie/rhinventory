@@ -40,3 +40,8 @@ def test_login_without_next_forgets_previous(anonymous_client: FlaskClient, monk
     monkeypatch.setattr(github, "get", lambda *args, **kwargs: {"id": 1234, "login": "octocat"})
     response = anonymous_client.get("/github-callback", query_string={"code": "code"})
     assert response.location == "/"
+
+
+def test_login_not_crawled(anonymous_client: FlaskClient):
+    response = anonymous_client.get("/robots.txt")
+    assert "Disallow: /login/" in response.data.decode('utf-8').splitlines()

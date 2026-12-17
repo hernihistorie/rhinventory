@@ -22,8 +22,10 @@ def haweb_redirect(app):
 @pytest.mark.parametrize("url", ["/", "/asset/", "/asset/?page=2&sort=1", "/file/"])
 def test_anonymous_redirected_to_haweb(anonymous_client: FlaskClient, haweb_redirect, url: str):
     response = anonymous_client.get(url)
-    assert response.status_code == 302
+    assert response.status_code == 301
     assert response.location == HAWEB_INVENTORY_URL + url
+    # Staff must get the page itself after logging in
+    assert response.headers["Cache-Control"] == "no-store"
     assert "Cookie" in response.headers["Vary"]
 
 
@@ -33,7 +35,7 @@ def test_anonymous_staff_page_redirected_to_haweb_with_next(anonymous_client: Fl
     assert response.location.startswith("/?next=")
 
     response = anonymous_client.get(response.location)
-    assert response.status_code == 302
+    assert response.status_code == 301
     assert response.location == HAWEB_INVENTORY_URL + "/?next=/transaction/?"
 
 

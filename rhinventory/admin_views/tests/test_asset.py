@@ -12,6 +12,18 @@ def test_asset_list(client: FlaskClient):
     assert response.status_code == 200
 
 
+def test_asset_list_links_have_no_return_url(client: FlaskClient, db_session):
+    asset = Asset(name="PMD 85-2", category=AssetCategory.computer, organization_id=1)
+    db_session.add(asset)
+    db_session.commit()
+
+    html = client.get("/asset/?page_size=20").data.decode('utf-8')
+    assert f'href="/asset/{asset.id}-pmd-85-2"' in html
+    assert f'/asset/{asset.id}?url=' not in html
+    assert 'title="View Record"' not in html
+    assert 'title="Edit Record"' in html
+
+
 def test_asset_new(client: FlaskClient):
     url = "/asset/new/"
     asset_name = "Test Object 123"

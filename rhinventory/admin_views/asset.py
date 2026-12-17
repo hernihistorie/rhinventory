@@ -14,6 +14,7 @@ import wtforms.validators
 from flask_admin import expose
 from flask_admin.helpers import get_redirect_target
 from flask_admin.model.helpers import get_mdict_item_or_list
+from flask_admin.model.template import ViewRowAction
 from flask_admin.form import Select2TagsField,  FormOpts
 import flask_admin.form.rules as form_rules
 from flask_admin.actions import action
@@ -286,6 +287,12 @@ class AssetView(PublicizeMixin, SelectionActionsMixin, LabelsMixin, CustomModelV
             self.after_model_change(form, model, False)
         
         return True
+
+    def get_list_row_actions(self):
+        # The name of the asset is already a link to its page.  The URL of the view action
+        # also contains the URL of the list, so crawlers would find many URLs for each asset.
+        return [action for action in super().get_list_row_actions()
+                if not isinstance(action, ViewRowAction)]
 
     def get_save_return_url(self, model=None, is_created=False):
         if '_save_and_print' in request.form:

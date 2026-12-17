@@ -290,8 +290,10 @@ def create_app(config_object='rhinventory.config'):
     def after_request(response: Response) -> Response:
         if should_redirect_to_haweb(response):
             path = request.full_path if request.query_string else request.path
-            # Temporary, as staff see the page here after logging in
-            response = redirect(app.config['HAWEB_INVENTORY_URL'].rstrip('/') + path)
+            # Permanent, so that search engines replace the URL with the one on herniarchiv.cz
+            response = redirect(app.config['HAWEB_INVENTORY_URL'].rstrip('/') + path, code=301)
+            # Browsers must not keep it, as staff see the page here after logging in
+            response.headers['Cache-Control'] = 'no-store'
         # Embedded pages differ, don't let caches mix them up with regular ones
         response.vary.update(('X-Forwarded-Prefix', 'X-Haweb-Embed', 'X-Haweb-Theme', 'Cookie'))
         return response
@@ -351,6 +353,7 @@ def create_app(config_object='rhinventory.config'):
     def robots():
         text = """
 User-agent: *
+Disallow: /login/
 Disallow: /asset/export/csv/
 Disallow: /*?flt*
 Disallow: /*?*&flt*
