@@ -43,6 +43,8 @@ class LabelSize(enum.Enum):
     # Widths in pixels are the ones the label printers are set up for
     STANDARD = _LabelFormat("label.html", 62, 28, 696)
     SMALL = _LabelFormat("label_small.html", 62, 10, 696)
+    QR = _LabelFormat("label_qr.html", 62, 10, 696)
+    #MICRO_QR = _LabelFormat("label_qr_micro.html", 62, 10, 696)
     # A standard label at a higher resolution, turned on its side
     BIG = _LabelFormat("label.html", 62, 28, 2147, rotate=True)
 
@@ -111,6 +113,16 @@ def barcode_svg(text: str) -> Markup:
     )
 
 
+def qrcode_svg(text: str) -> Markup:
+    """A QR code from SVG which will fill its element area."""
+    return Markup(make_qrcode(text).read())
+
+
+def micro_qrcode_svg(text: str) -> Markup:
+    """A Micro QR code from SVG which will fill its element area."""
+    return Markup(make_qrcode_micro(text).read())
+
+
 def label_html(content: LabelContent, size: LabelSize, logo: LabelLogo) -> str:
     """The label as a self-contained HTML page."""
     label_format = size.value
@@ -119,7 +131,9 @@ def label_html(content: LabelContent, size: LabelSize, logo: LabelLogo) -> str:
         content=content,
         width_mm=label_format.width_mm,
         height_mm=label_format.height_mm,
-        barcode=barcode_svg(content.code),
+        barcode=barcode_svg,
+        qrcode=qrcode_svg,
+        qrcode_micro=micro_qrcode_svg,
         logo=_logo_data_uri(logo_file) if logo_file else None,
         fonts=_font_data_uris(),
     )
