@@ -148,7 +148,7 @@ def parse_label_variant(variant: str) -> tuple[LabelSize, LabelLogo]:
     if parts and parts[0] in ("small", "big"):
         size = LabelSize[parts.pop(0).upper()]
     logo = LabelLogo.RH
-    if parts and parts[0] in ("ha", "ucm"):
+    if parts and parts[0] in (LabelLogo.RH.value, LabelLogo.HA.value, LabelLogo.UCM.value):
         logo = LabelLogo(parts.pop(0))
     if parts:
         raise ValueError(f"Unknown label variant {variant!r}")
