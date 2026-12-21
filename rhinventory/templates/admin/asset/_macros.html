@@ -252,7 +252,7 @@
                 {% if file %}
                     <a href="{{ asset.url }}">
                         {% if file.has_thumbnail %}
-                            <img src="{{ file.url_thumbnail }}">
+                            <img src="{{ file.url_thumbnail }}" loading="lazy">
                         {% else %}
                             (Thumbnail missing)
                         {% endif %}

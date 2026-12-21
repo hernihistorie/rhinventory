@@ -11,8 +11,10 @@ So operations on a store run in a separate thread, and the request waits at most
 that means the mount is broken, the store is marked unavailable for
 `FILE_STORE_RETRY_AFTER` seconds, during which `FileStoreUnavailable` is raised at
 once without touching the mount.  A thread stuck in the kernel can't be cancelled,
-so only `MAX_PENDING` of them may run per store; once that many are stuck, the store
-counts as unavailable as well, so stuck threads can't pile up.
+so only `MAX_PENDING` of them may run per store, so stuck threads can't pile up.
+Pages full of thumbnails make many requests at once, and a slow mount isn't a dead
+one, so further calls wait up to the timeout for one of those to finish; if none
+does, the store counts as unavailable as well.
 
 The state is per process (each gunicorn worker finds out on its own) and per app.
 """
@@ -54,7 +56,10 @@ class FileStoreUnavailable(Exception):
 
 @dataclass
 class _StoreState:
-    slots: threading.BoundedSemaphore = field(default_factory=lambda: threading.BoundedSemaphore(MAX_PENDING))
+    # Guards `pending`, and wakes calls waiting for a slot when one frees up or
+    # the store is marked unavailable.  Its lock is reentrant.
+    condition: threading.Condition = field(default_factory=threading.Condition)
+    pending: int = 0
     unavailable_until: float = 0.0
 
 
@@ -79,22 +84,43 @@ class FileStoreHealth:
         return [store for store in stores if not self.is_available(store)]
 
     def mark_unavailable(self, store: 'FileStore') -> None:
-        self._state(store).unavailable_until = time.monotonic() + self.retry_after
+        state = self._state(store)
+        with state.condition:
+            state.unavailable_until = time.monotonic() + self.retry_after
+            state.condition.notify_all()
+
+    def _acquire_slot(self, store: 'FileStore', state: _StoreState) -> None:
+        """Wait up to the timeout for fewer than `MAX_PENDING` calls to be running in `store`."""
+        with state.condition:
+            got_slot = state.condition.wait_for(
+                lambda: not self.is_available(store) or state.pending < MAX_PENDING,
+                self.timeout,
+            )
+            if not self.is_available(store):
+                # Marked unavailable while waiting, or before
+                raise FileStoreUnavailable(store)
+            if not got_slot:
+                # The calls running in the store are stuck
+                self.mark_unavailable(store)
+                raise FileStoreUnavailable(store)
+            state.pending += 1
+
+    def _release_slot(self, state: _StoreState) -> None:
+        with state.condition:
+            state.pending -= 1
+            state.condition.notify()
 
     def run(self, store: 'FileStore', fn: Callable[..., T], *args) -> T:
         """Call `fn(*args)`, which touches `store`, giving up after the timeout.
 
         Raises `FileStoreUnavailable` if the store is known to be down, if `fn` takes
         too long, or if it fails with one of `UNAVAILABLE_ERRNOS`.  Other exceptions
-        from `fn`, such as `FileNotFoundError`, are raised as they are.
+        from `fn`, such as `FileNotFoundError`, are raised as they are.  When
+        `MAX_PENDING` calls are already running in the store, this first waits up to
+        the timeout for one of them to finish, so a call can take twice the timeout.
         """
         state = self._state(store)
-        if not self.is_available(store):
-            raise FileStoreUnavailable(store)
-        if not state.slots.acquire(blocking=False):
-            # Earlier calls are still stuck in the store
-            self.mark_unavailable(store)
-            raise FileStoreUnavailable(store)
+        self._acquire_slot(store, state)
 
         done = threading.Event()
         outcome: dict[str, object] = {}
@@ -105,7 +131,7 @@ class FileStoreHealth:
             except BaseException as e:
                 outcome['error'] = e
             finally:
-                state.slots.release()
+                self._release_slot(state)
                 done.set()
 
         # A daemon thread, so one stuck in the kernel doesn't keep the process from exiting
