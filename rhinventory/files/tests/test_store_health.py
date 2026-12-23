@@ -81,6 +81,68 @@ def test_store_is_tried_again_after_retry_after(hang):
     assert health.run(FileStore.coruscant, lambda: 42) == 42
 
 
+def occupy_all_slots(health, store):
+    """Start `MAX_PENDING` calls that run in `store` until the returned event is set."""
+    entered = threading.Semaphore(0)
+    release = threading.Event()
+
+    def busy():
+        entered.release()
+        release.wait()
+
+    for _ in range(MAX_PENDING):
+        threading.Thread(target=health.run, args=(store, busy), daemon=True).start()
+    for _ in range(MAX_PENDING):
+        assert entered.acquire(timeout=1)
+    return release
+
+
+def run_in_thread(health, store, fn):
+    """Start `health.run(store, fn)`; the returned dict gets its 'result' or 'error'."""
+    outcome = {}
+
+    def target():
+        try:
+            outcome['result'] = health.run(store, fn)
+        except Exception as e:
+            outcome['error'] = e
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    return thread, outcome
+
+
+def test_busy_store_waits_for_a_slot():
+    """Many thumbnails at once on a slow mount don't make the store unavailable."""
+    health = FileStoreHealth(timeout=5, retry_after=30)
+    release = occupy_all_slots(health, FileStore.coruscant)
+    thread, outcome = run_in_thread(health, FileStore.coruscant, lambda: 42)
+
+    time.sleep(0.1)
+    assert thread.is_alive()
+    release.set()
+    thread.join(timeout=1)
+
+    assert outcome == {'result': 42}
+    assert health.is_available(FileStore.coruscant)
+
+
+def test_waiting_for_a_slot_stops_when_store_is_marked_unavailable():
+    health = FileStoreHealth(timeout=5, retry_after=30)
+    release = occupy_all_slots(health, FileStore.coruscant)
+    called = []
+    thread, outcome = run_in_thread(health, FileStore.coruscant, lambda: called.append(True))
+
+    time.sleep(0.1)
+    health.mark_unavailable(FileStore.coruscant)
+    thread.join(timeout=1)
+    release.set()
+
+    assert not thread.is_alive()
+    assert isinstance(outcome.get('error'), FileStoreUnavailable)
+    assert called == []
+
+
 def test_stuck_threads_dont_pile_up(hang):
     health = FileStoreHealth(timeout=0.01, retry_after=0)
     for _ in range(MAX_PENDING):
