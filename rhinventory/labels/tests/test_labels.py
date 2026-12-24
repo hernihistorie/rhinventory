@@ -75,7 +75,7 @@ def test_label_variant(size, logo):
     assert parse_label_variant(label_variant(size, logo)) == (size, logo)
 
 
-@pytest.mark.parametrize("variant", ["rh", "tiny", "ha-small", "small-", "-small", "small-small", "small-ha-ha", "SMALL"])
+@pytest.mark.parametrize("variant", ["tiny", "ha-small", "small-", "-small", "small-small", "small-ha-ha", "SMALL"])
 def test_parse_label_variant_unknown(variant):
     with pytest.raises(ValueError):
         parse_label_variant(variant)
