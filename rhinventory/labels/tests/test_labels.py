@@ -78,6 +78,7 @@ def test_label_html_content(size, logo, shown, hidden):
     ("qr", (LabelSize.QR, LabelLogo.RH)),
     ("small-qr", (LabelSize.SMALL_QR, LabelLogo.RH)),
     ("micro-qr", (LabelSize.MICRO_QR, LabelLogo.RH)),
+    ("big-qr", (LabelSize.BIG_QR, LabelLogo.RH)),
 ])
 def test_parse_label_variant(variant, expected):
     assert parse_label_variant(variant) == expected

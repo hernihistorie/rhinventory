@@ -1,0 +1,74 @@
+{#- 62×28mm, with the QR on the left (instead of logo) and the asset's details on the right -#}
+{% extends "_qr_base.html" %}
+
+{% block style %}
+    .qrcode-text {
+        position: absolute;
+        top: 5.31mm;
+        right: 2.81mm;
+        font-size: 2.82mm;
+        letter-spacing: -0.14mm;
+    }
+
+    .segno {
+        top: -1.6mm;
+        left: -1.6mm;
+        width: 23mm;
+        height: 30mm;
+    }
+
+    .one-line {
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    .custom-code {
+        position: absolute;
+        top: 5.17mm;
+        left: 20.15mm;
+        /* Clear of the barcode's text */
+        right: 15mm;
+        font-size: 3.53mm;
+    }
+
+    .medium {
+        font-family: "Label Sans", sans-serif;
+        font-size: 1.59mm;
+    }
+
+    .details {
+        position: absolute;
+        top: 8.82mm;
+        left: 19.69mm;
+        right: 1.67mm;
+        bottom: 0;
+        overflow: hidden;
+    }
+
+    .name {
+        font-size: 4.63mm;
+        line-height: 4.45mm;
+        letter-spacing: -0.21mm;
+        overflow-wrap: anywhere;
+    }
+
+    .subtitle {
+        margin-top: 0.1mm;
+        font-size: 2.65mm;
+        letter-spacing: -0.1mm;
+    }
+{% endblock %}
+
+{% block code %}
+    {{ qrcode(content.code, "0 0 32 32") }}
+
+    <div class="custom-code mono one-line">
+        {{- content.custom_code }} <span class="medium">{{ content.medium }}</span>
+    </div>
+    <div class="details">
+        <div class="name">{{ content.name }}</div>
+        {% if content.subtitle %}
+            <div class="subtitle">{{ content.subtitle }}</div>
+        {% endif %}
+    </div>
+{% endblock %}

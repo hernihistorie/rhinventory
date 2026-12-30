@@ -49,6 +49,7 @@ class LabelSize(enum.Enum):
     MICRO_QR = _LabelFormat("qr_label_micro.html", 62, 10, 696)
     # A standard label at a higher resolution, turned on its side
     BIG = _LabelFormat("label.html", 62, 28, 2147, rotate=True)
+    BIG_QR = _LabelFormat("qr_label_big.html", 62, 28, 2147, rotate=True)
 
 
 class LabelLogo(enum.Enum):
@@ -184,10 +185,14 @@ def parse_label_variant(variant: str) -> tuple[LabelSize, LabelLogo]:
 
     # now fix for QRs - paths to templates are defined where they are, so I need to set it here...
     if LabelLogo.QR == logo:
-        if LabelSize.SMALL == size:
+        if LabelSize.STANDARD == size:
+            size = LabelSize.QR
+        elif LabelSize.SMALL == size:
             size = LabelSize.SMALL_QR
         elif LabelSize.MICRO == size:
             size = LabelSize.MICRO_QR
+        elif LabelSize.BIG == size:
+            size = LabelSize.BIG_QR
 
     return size, logo
 
