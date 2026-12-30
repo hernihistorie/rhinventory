@@ -18,6 +18,10 @@ CONTENT = LabelContent("HH03175", "GM 123", "Příliš žluťoučký kůň", "Ni
 @pytest.mark.parametrize("size, expected_size", [
     (LabelSize.STANDARD, (696, 314)),
     (LabelSize.SMALL, (696, 112)),
+    (LabelSize.MICRO, (696, 112)),
+    (LabelSize.QR, (696, 314)),
+    (LabelSize.SMALL_QR, (696, 112)),
+    (LabelSize.MICRO_QR, (696, 112)),
     # Rotated
     (LabelSize.BIG, (970, 2147)),
 ])
@@ -58,12 +62,22 @@ def test_label_html_content(size, logo, shown, hidden):
 @pytest.mark.parametrize("variant, expected", [
     ("", (LabelSize.STANDARD, LabelLogo.RH)),
     ("small", (LabelSize.SMALL, LabelLogo.RH)),
+    ("micro", (LabelSize.MICRO, LabelLogo.RH)),
+    ("rh", (LabelSize.STANDARD, LabelLogo.RH)),
+    ("small-rh", (LabelSize.SMALL, LabelLogo.RH)),
+    ("micro-rh", (LabelSize.MICRO, LabelLogo.RH)),
     ("ha", (LabelSize.STANDARD, LabelLogo.HA)),
     ("small-ha", (LabelSize.SMALL, LabelLogo.HA)),
+    ("micro-ha", (LabelSize.MICRO, LabelLogo.HA)),
     ("ucm", (LabelSize.STANDARD, LabelLogo.UCM)),
     ("small-ucm", (LabelSize.SMALL, LabelLogo.UCM)),
+    ("micro-ucm", (LabelSize.MICRO, LabelLogo.UCM)),
     ("big", (LabelSize.BIG, LabelLogo.RH)),
+    ("big-rh", (LabelSize.BIG, LabelLogo.HA)),
     ("big-ha", (LabelSize.BIG, LabelLogo.HA)),
+    ("qr", (LabelSize.QR, LabelLogo.RH)),
+    ("small-qr", (LabelSize.SMALL_QR, LabelLogo.RH)),
+    ("micro-qr", (LabelSize.MICRO_QR, LabelLogo.RH)),
 ])
 def test_parse_label_variant(variant, expected):
     assert parse_label_variant(variant) == expected

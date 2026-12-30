@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>{{ content.code }}</title>
+<style>
+    @font-face {
+        font-family: "Label Sans";
+        src: url("{{ fonts.sans }}") format("truetype");
+    }
+    @font-face {
+        font-family: "Label Mono";
+        src: url("{{ fonts.mono }}") format("truetype");
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Positions are in mm on the label, matched to the labels Inkscape used to make */
+    html, body {
+        width: {{ width_mm }}mm;
+        height: {{ height_mm }}mm;
+        overflow: hidden;
+        background: white;
+        color: black;
+    }
+
+    body {
+        position: relative;
+        font-family: "Label Sans", sans-serif;
+        line-height: 1;
+    }
+
+    .mono {
+        font-family: "Label Mono", monospace;
+    }
+
+    .segno {
+        position: absolute;
+        object-fit: contain;
+    }
+
+    {% block style %}{% endblock %}
+</style>
+</head>
+<body>
+    {% block code %}{% endblock %}
+    <div class="qrcode-text mono">{{ content.code }}</div>
+</body>
+</html>
