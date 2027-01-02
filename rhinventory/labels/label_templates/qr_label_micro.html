@@ -1,0 +1,25 @@
+{#- 62×10mm. With a micro qrcode, it shows custom code by side of qrcode, without, the name. -#}
+{% extends "_qr_base.html" %}
+
+{% block style %}
+    /* The code the qrcode encodes, vertically near code itself */
+    .qrcode-text {
+        position: absolute;
+        top: 0.7mm;
+        right: 45.9mm;
+        font-size: 1.9mm;
+        letter-spacing: -0.14mm;
+        writing-mode: sideways-lr;
+    }
+
+    .segno {
+        top: -0.5mm;
+        left: 1.2mm;
+        width: 16.7mm;
+        height: 10.6mm;
+    }
+{% endblock %}
+
+{% block code %}
+    {{ qrcode_micro(content.code, "0 0 20 20") }}
+{% endblock %}

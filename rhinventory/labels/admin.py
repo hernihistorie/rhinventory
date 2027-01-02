@@ -10,12 +10,14 @@ SIZE_NAMES = {
     LabelSize.STANDARD: "Standard",
     LabelSize.SMALL: "Small",
     LabelSize.BIG: "Big",
+    LabelSize.MICRO: "Micro",
 }
 
 LOGO_NAMES = {
     LabelLogo.RH: "RH",
     LabelLogo.HA: "HA",
     LabelLogo.UCM: "UCM",
+    LabelLogo.QR: "QR",
 }
 
 

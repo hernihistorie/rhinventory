@@ -73,7 +73,7 @@
 </style>
 </head>
 <body>
-    {{ barcode }}
+    {{ barcode(content.code) }}
     <div class="barcode-text mono">{{ content.code }}</div>
     {% block body %}{% endblock %}
 </body>

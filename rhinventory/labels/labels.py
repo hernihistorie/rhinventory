@@ -43,22 +43,29 @@ class LabelSize(enum.Enum):
     # Widths in pixels are the ones the label printers are set up for
     STANDARD = _LabelFormat("label.html", 62, 28, 696)
     SMALL = _LabelFormat("label_small.html", 62, 10, 696)
+    MICRO = _LabelFormat("label_small.html", 62, 10, 696)
+    QR = _LabelFormat("qr_label.html", 62, 28, 696)
+    SMALL_QR = _LabelFormat("qr_label_small.html", 62, 10, 696)
+    MICRO_QR = _LabelFormat("qr_label_micro.html", 62, 10, 696)
     # A standard label at a higher resolution, turned on its side
     BIG = _LabelFormat("label.html", 62, 28, 2147, rotate=True)
+    BIG_QR = _LabelFormat("qr_label_big.html", 62, 28, 2147, rotate=True)
 
 
 class LabelLogo(enum.Enum):
     RH = "rh"
     HA = "ha"
     UCM = "ucm"
+    QR = "qr"
 
 
 # The logo for standard labels, and the one for small labels, if they have one
-_LOGO_FILES: dict[LabelLogo, tuple[str, str | None]] = {
+_LOGO_FILES: dict[LabelLogo, tuple[str | None, str | None]] = {
     LabelLogo.RH: ("rh_logo_greyscale.png", "rh_logo_text.png"),
     # Small HA labels show the name instead
     LabelLogo.HA: ("ha_logo.png", None),
     LabelLogo.UCM: ("ucmfmk_logo.png", "ucmfmk_logo.png"),
+    LabelLogo.QR: (None, None),
 }
 
 _jinja_env = jinja2.Environment(
@@ -111,6 +118,24 @@ def barcode_svg(text: str) -> Markup:
     )
 
 
+def qrcode_svg(text: str, view_box: str = '') -> Markup:
+    """A QR code from SVG which will fill its element area."""
+    datastream = make_qrcode(text).read()
+    if len(view_box) > 0:
+        # need to set own value to code - limited on output side
+        datastream.replace(b'viewBox=', b'viewBox="' + view_box.encode() + b'" data-noviewBox=')
+    return Markup(datastream)
+
+
+def micro_qrcode_svg(text: str, view_box: str = '') -> Markup:
+    """A Micro QR code from SVG which will fill its element area."""
+    datastream = make_qrcode_micro(text).read()
+    if len(view_box) > 0:
+        # need to set own value to code - limited on output side
+        datastream.replace(b'viewBox=', b'viewBox="' + view_box.encode() + b'" data-noviewBox=')
+    return Markup(datastream)
+
+
 def label_html(content: LabelContent, size: LabelSize, logo: LabelLogo) -> str:
     """The label as a self-contained HTML page."""
     label_format = size.value
@@ -119,7 +144,9 @@ def label_html(content: LabelContent, size: LabelSize, logo: LabelLogo) -> str:
         content=content,
         width_mm=label_format.width_mm,
         height_mm=label_format.height_mm,
-        barcode=barcode_svg(content.code),
+        barcode=barcode_svg,
+        qrcode=qrcode_svg,
+        qrcode_micro=micro_qrcode_svg,
         logo=_logo_data_uri(logo_file) if logo_file else None,
         fonts=_font_data_uris(),
     )
@@ -144,14 +171,29 @@ def parse_label_variant(variant: str) -> tuple[LabelSize, LabelLogo]:
     Raises ValueError for anything else.
     """
     parts = variant.split("-") if variant else []
+
     size = LabelSize.STANDARD
-    if parts and parts[0] in ("small", "big"):
+    if parts and parts[0] in ("small", "big", "micro"):
         size = LabelSize[parts.pop(0).upper()]
+
     logo = LabelLogo.RH
-    if parts and parts[0] in (LabelLogo.RH.value, LabelLogo.HA.value, LabelLogo.UCM.value):
+    if parts and parts[0] in (LabelLogo.RH.value, LabelLogo.HA.value, LabelLogo.UCM.value, LabelLogo.QR.value):
         logo = LabelLogo(parts.pop(0))
+
     if parts:
         raise ValueError(f"Unknown label variant {variant!r}")
+
+    # now fix for QRs - paths to templates are defined where they are, so I need to set it here...
+    if LabelLogo.QR == logo:
+        if LabelSize.STANDARD == size:
+            size = LabelSize.QR
+        elif LabelSize.SMALL == size:
+            size = LabelSize.SMALL_QR
+        elif LabelSize.MICRO == size:
+            size = LabelSize.MICRO_QR
+        elif LabelSize.BIG == size:
+            size = LabelSize.BIG_QR
+
     return size, logo
 
 
@@ -201,7 +243,7 @@ def make_qrcode(text: str) -> BytesIO:
     # HA1234567
     code_sg = segno.make(text, error='Q', version=2, micro=False)
     fp = BytesIO()
-    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
+    code_sg.save(fp, kind='svg', xmldecl=False, svgns=False, nl=False, omitsize=True)
     fp.seek(0)
     return fp
 
@@ -215,6 +257,6 @@ def make_qrcode_micro(text: str) -> BytesIO:
     # HA1234567
     code_sg = segno.make_micro(text, error='M', version='M3')
     fp = BytesIO()
-    code_sg.save(fp, kind='svg', xmldecl=True, svgns=False, nl=False)
+    code_sg.save(fp, kind='svg', xmldecl=False, svgns=False, nl=False, omitsize=True)
     fp.seek(0)
     return fp

@@ -1,0 +1,25 @@
+{#- 62×28mm, with the logo on the left and the asset's details on the right -#}
+{% extends "_qr_base.html" %}
+
+{% block style %}
+    /* The code the qrcode encodes, vertically near code itself */
+    .qrcode-text {
+        position: absolute;
+        top: 4.5mm;
+        right: 36.6mm;
+        font-size: 3.8mm;
+        letter-spacing: -0.14mm;
+        writing-mode: sideways-lr;
+    }
+
+    .segno {
+        top: -1.6mm;
+        left: -1.6mm;
+        width: 25mm;
+        height: 30mm;
+    }
+{% endblock %}
+
+{% block code %}
+    {{ qrcode(content.code, "0 0 32 32") }}
+{% endblock %}

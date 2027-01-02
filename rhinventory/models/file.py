@@ -278,17 +278,22 @@ class File(db.Model):
 
         if make_thumbnail:
             self.make_thumbnail()
-    
-    def read_barcodes(self, symbols=None):
+
+    def read_barcodes(self, symbols=None) -> list | None:
+        """
+        :param list[pyzbar.ZBarSymbol] | None symbols: which formats will be detected
+        :return: what it returns (list of pyzbar.Decoded tuples/dicts)
+        :rtype: list[pyzbar.Decoded] | None
+        """
         if pyzbar is None:
             print("Warning: pyzbar was not found, thus no barcode detection was done.")
             return None
 
         if not self.is_image:
-            return
+            return None
         source = self.open_image()
         if not source:
-            return
+            return None
         with source:
             # Downscale before enhancing: each enhance pass makes a full copy of the image,
             # and for JPEGs thumbnail() can decode at reduced size in the first place.
@@ -303,23 +308,31 @@ class File(db.Model):
             else:
                 return pyzbar.decode(im)
     
-    def read_rh_barcode(self):
+    def read_rh_barcode(self) -> int | None:
+        """
+        Get internal code from image with Bar/QR
+        :return: First found usable code (from either Bar or QR)
+        :rtype: int | None
+        """
         if not self.is_image:
-            return
+            return None
         if not pyzbar:
-            return
+            return None
         
-        barcodes = self.read_barcodes(symbols=[pyzbar.ZBarSymbol.CODE128])
+        barcodes = self.read_barcodes(symbols=[pyzbar.ZBarSymbol.CODE128, pyzbar.ZBarSymbol.QRCODE])
         if not barcodes:
-            return
+            return None
         for barcode in barcodes:
             data = barcode.data.decode('utf-8')
-            if barcode.type == "CODE128" and (data.startswith("RH") or data.startswith("HH")):
+            # really no enums?
+            if barcode.type in ("CODE128", "QRCODE") \
+                    and (data.startswith("RH") or data.startswith("HH")):
                 try:
                     asset_id = int(data[2:])
                 except Exception:
                     continue
                 return asset_id
+        return None
 
     def auto_assign(self, read_barcode: bool = True) -> AssetIdSource | None:
         '''Assigns File to the asset given by the hh code at the start of its filename,
